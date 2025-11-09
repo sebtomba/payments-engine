@@ -7,6 +7,8 @@ use std::path::PathBuf;
 pub mod account;
 pub mod types;
 
+const PRECISION: u32 = 4;
+
 #[derive(Parser, Debug)]
 pub struct PaymentsEngine {
     #[clap(help = "Path to the csv input file")]
@@ -35,8 +37,12 @@ pub fn execute<W: std::io::Write>(csv_path: PathBuf, out: W) -> Result<(), anyho
                     .entry(record.client)
                     .or_insert(Account::new(record.client));
                 match record.record_type {
-                    RecordType::Deposit => account.handle_deposit(record.tx, record.amount),
-                    RecordType::Withdrawal => account.handle_withdrawal(record.tx, record.amount),
+                    RecordType::Deposit => {
+                        account.handle_deposit(record.tx, record.amount.round_dp(PRECISION))
+                    }
+                    RecordType::Withdrawal => {
+                        account.handle_withdrawal(record.tx, record.amount.round_dp(PRECISION))
+                    }
                     RecordType::Dispute => account.handle_dispute(record.tx),
                     RecordType::Resolve => account.handle_resolve(record.tx),
                     RecordType::Chargeback => account.handle_chargeback(record.tx),

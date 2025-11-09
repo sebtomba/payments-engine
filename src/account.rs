@@ -112,11 +112,7 @@ impl Account {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::str::FromStr;
-
-    fn decimal(value: &str) -> Decimal {
-        Decimal::from_str(value).unwrap()
-    }
+    use rust_decimal::dec;
 
     fn check_invariants(account: &Account) {
         assert_eq!(account.available(), account.total() - account.held());
@@ -124,21 +120,21 @@ mod tests {
         assert_eq!(account.total(), account.available() + account.held());
     }
 
-    fn check_balances(account: &Account, available: &str, held: &str, total: &str) {
-        assert_eq!(account.available(), decimal(available));
-        assert_eq!(account.held(), decimal(held));
-        assert_eq!(account.total(), decimal(total));
+    fn check_balances(account: &Account, available: Decimal, held: Decimal, total: Decimal) {
+        assert_eq!(account.available(), available);
+        assert_eq!(account.held(), held);
+        assert_eq!(account.total(), total);
     }
 
     fn checked_deposit(
         account: &mut Account,
         tx: u32,
-        amount: &str,
-        available: &str,
-        held: &str,
-        total: &str,
+        amount: Decimal,
+        available: Decimal,
+        held: Decimal,
+        total: Decimal,
     ) {
-        account.handle_deposit(TransactionId(tx), decimal(amount));
+        account.handle_deposit(TransactionId(tx), amount);
         check_invariants(&account);
         check_balances(&account, available, held, total);
     }
@@ -146,23 +142,35 @@ mod tests {
     fn checked_withdrawal(
         account: &mut Account,
         tx: u32,
-        amount: &str,
-        available: &str,
-        held: &str,
-        total: &str,
+        amount: Decimal,
+        available: Decimal,
+        held: Decimal,
+        total: Decimal,
     ) {
-        account.handle_withdrawal(TransactionId(tx), decimal(amount));
+        account.handle_withdrawal(TransactionId(tx), amount);
         check_invariants(&account);
         check_balances(&account, available, held, total);
     }
 
-    fn checked_dispute(account: &mut Account, tx: u32, available: &str, held: &str, total: &str) {
+    fn checked_dispute(
+        account: &mut Account,
+        tx: u32,
+        available: Decimal,
+        held: Decimal,
+        total: Decimal,
+    ) {
         account.handle_dispute(TransactionId(tx));
         check_invariants(&account);
         check_balances(&account, available, held, total);
     }
 
-    fn checked_resolve(account: &mut Account, tx: u32, available: &str, held: &str, total: &str) {
+    fn checked_resolve(
+        account: &mut Account,
+        tx: u32,
+        available: Decimal,
+        held: Decimal,
+        total: Decimal,
+    ) {
         account.handle_resolve(TransactionId(tx));
         check_invariants(&account);
         check_balances(&account, available, held, total);
@@ -171,9 +179,9 @@ mod tests {
     fn checked_chargeback(
         account: &mut Account,
         tx: u32,
-        available: &str,
-        held: &str,
-        total: &str,
+        available: Decimal,
+        held: Decimal,
+        total: Decimal,
     ) {
         account.handle_chargeback(TransactionId(tx));
         check_invariants(&account);
@@ -191,101 +199,101 @@ mod tests {
     #[test]
     fn test_deposit() {
         let mut account = Account::default();
-        checked_deposit(&mut account, 1, "1.5", "1.5", "0", "1.5");
-        checked_deposit(&mut account, 2, "2.5", "4", "0", "4");
+        checked_deposit(&mut account, 1, dec!(1.5), dec!(1.5), dec!(0), dec!(1.5));
+        checked_deposit(&mut account, 2, dec!(2.5), dec!(4), dec!(0), dec!(4));
         // check duplicate transaction
-        checked_deposit(&mut account, 2, "2.5", "4", "0", "4");
+        checked_deposit(&mut account, 2, dec!(2.5), dec!(4), dec!(0), dec!(4));
     }
 
     #[test]
     fn test_withdrawal() {
         let mut account = Account::default();
         // check empty balance withdrawal
-        checked_withdrawal(&mut account, 1, "1.5", "0", "0", "0");
-        checked_deposit(&mut account, 2, "2.5", "2.5", "0", "2.5");
-        checked_withdrawal(&mut account, 3, "0.5", "2.0", "0", "2.0");
-        checked_withdrawal(&mut account, 4, "1.5", "0.5", "0", "0.5");
+        checked_withdrawal(&mut account, 1, dec!(1.5), dec!(0), dec!(0), dec!(0));
+        checked_deposit(&mut account, 2, dec!(2.5), dec!(2.5), dec!(0), dec!(2.5));
+        checked_withdrawal(&mut account, 3, dec!(0.5), dec!(2.0), dec!(0), dec!(2.0));
+        checked_withdrawal(&mut account, 4, dec!(1.5), dec!(0.5), dec!(0), dec!(0.5));
         // check duplicate transaction
-        checked_withdrawal(&mut account, 4, "1.5", "0.5", "0", "0.5");
+        checked_withdrawal(&mut account, 4, dec!(1.5), dec!(0.5), dec!(0), dec!(0.5));
         // check insufficient available balance withdrawal
-        checked_withdrawal(&mut account, 5, "1", "0.5", "0", "0.5");
+        checked_withdrawal(&mut account, 5, dec!(1), dec!(0.5), dec!(0), dec!(0.5));
     }
 
     #[test]
     fn test_dispute() {
         let mut account = Account::default();
-        checked_deposit(&mut account, 1, "3.3", "3.3", "0", "3.3");
-        checked_deposit(&mut account, 2, "0.3", "3.6", "0", "3.6");
-        checked_dispute(&mut account, 2, "3.3", "0.3", "3.6");
+        checked_deposit(&mut account, 1, dec!(3.3), dec!(3.3), dec!(0), dec!(3.3));
+        checked_deposit(&mut account, 2, dec!(0.3), dec!(3.6), dec!(0), dec!(3.6));
+        checked_dispute(&mut account, 2, dec!(3.3), dec!(0.3), dec!(3.6));
         // check duplicate dispute
-        checked_dispute(&mut account, 2, "3.3", "0.3", "3.6");
+        checked_dispute(&mut account, 2, dec!(3.3), dec!(0.3), dec!(3.6));
         // check dispute for a tx which doesn't exist
-        checked_dispute(&mut account, 3, "3.3", "0.3", "3.6");
-        checked_withdrawal(&mut account, 3, "0.5", "2.8", "0.3", "3.1");
+        checked_dispute(&mut account, 3, dec!(3.3), dec!(0.3), dec!(3.6));
+        checked_withdrawal(&mut account, 3, dec!(0.5), dec!(2.8), dec!(0.3), dec!(3.1));
         // check insufficient available balance withdrawal
-        checked_withdrawal(&mut account, 4, "3", "2.8", "0.3", "3.1");
+        checked_withdrawal(&mut account, 4, dec!(3), dec!(2.8), dec!(0.3), dec!(3.1));
         // check negative available balance
-        checked_dispute(&mut account, 1, "-0.5", "3.6", "3.1");
+        checked_dispute(&mut account, 1, dec!(-0.5), dec!(3.6), dec!(3.1));
     }
 
     #[test]
     fn test_resolve() {
         let mut account = Account::default();
-        checked_deposit(&mut account, 1, "3.3", "3.3", "0", "3.3");
-        checked_deposit(&mut account, 2, "0.3", "3.6", "0", "3.6");
-        checked_dispute(&mut account, 1, "0.3", "3.3", "3.6");
-        checked_resolve(&mut account, 1, "3.6", "0", "3.6");
+        checked_deposit(&mut account, 1, dec!(3.3), dec!(3.3), dec!(0), dec!(3.3));
+        checked_deposit(&mut account, 2, dec!(0.3), dec!(3.6), dec!(0), dec!(3.6));
+        checked_dispute(&mut account, 1, dec!(0.3), dec!(3.3), dec!(3.6));
+        checked_resolve(&mut account, 1, dec!(3.6), dec!(0), dec!(3.6));
         // check duplicate resolve
-        checked_resolve(&mut account, 1, "3.6", "0", "3.6");
+        checked_resolve(&mut account, 1, dec!(3.6), dec!(0), dec!(3.6));
         // check duplicate (now resolved) dispute
-        checked_dispute(&mut account, 1, "3.6", "0", "3.6");
+        checked_dispute(&mut account, 1, dec!(3.6), dec!(0), dec!(3.6));
         // check dispute which doesn't exist
-        checked_resolve(&mut account, 2, "3.6", "0", "3.6");
+        checked_resolve(&mut account, 2, dec!(3.6), dec!(0), dec!(3.6));
         // check withdrawal after dispute is resolved
-        checked_withdrawal(&mut account, 3, "3", "0.6", "0", "0.6");
+        checked_withdrawal(&mut account, 3, dec!(3), dec!(0.6), dec!(0), dec!(0.6));
         assert!(!account.locked());
     }
 
     #[test]
     fn test_chargeback_success() {
         let mut account = Account::default();
-        checked_deposit(&mut account, 1, "3.3", "3.3", "0", "3.3");
-        checked_deposit(&mut account, 2, "0.3", "3.6", "0", "3.6");
-        checked_dispute(&mut account, 1, "0.3", "3.3", "3.6");
-        checked_chargeback(&mut account, 1, "0.3", "0", "0.3");
+        checked_deposit(&mut account, 1, dec!(3.3), dec!(3.3), dec!(0), dec!(3.3));
+        checked_deposit(&mut account, 2, dec!(0.3), dec!(3.6), dec!(0), dec!(3.6));
+        checked_dispute(&mut account, 1, dec!(0.3), dec!(3.3), dec!(3.6));
+        checked_chargeback(&mut account, 1, dec!(0.3), dec!(0), dec!(0.3));
         // check duplicate chargeback
-        checked_chargeback(&mut account, 1, "0.3", "0", "0.3");
+        checked_chargeback(&mut account, 1, dec!(0.3), dec!(0), dec!(0.3));
         // check resolve after chargeback
-        checked_resolve(&mut account, 1, "0.3", "0", "0.3");
+        checked_resolve(&mut account, 1, dec!(0.3), dec!(0), dec!(0.3));
         // check duplicate (now charged back) dispute
-        checked_dispute(&mut account, 1, "0.3", "0", "0.3");
+        checked_dispute(&mut account, 1, dec!(0.3), dec!(0), dec!(0.3));
         // check dispute which doesn't exist
-        checked_chargeback(&mut account, 2, "0.3", "0", "0.3");
+        checked_chargeback(&mut account, 2, dec!(0.3), dec!(0), dec!(0.3));
         assert!(account.locked());
     }
 
     #[test]
     fn test_chargeback_failure() {
         let mut account = Account::default();
-        checked_deposit(&mut account, 1, "4.4", "4.4", "0", "4.4");
-        checked_withdrawal(&mut account, 2, "1", "3.4", "0", "3.4");
-        checked_dispute(&mut account, 1, "-1", "4.4", "3.4");
-        checked_chargeback(&mut account, 1, "-1", "4.4", "3.4");
+        checked_deposit(&mut account, 1, dec!(4.4), dec!(4.4), dec!(0), dec!(4.4));
+        checked_withdrawal(&mut account, 2, dec!(1), dec!(3.4), dec!(0), dec!(3.4));
+        checked_dispute(&mut account, 1, dec!(-1), dec!(4.4), dec!(3.4));
+        checked_chargeback(&mut account, 1, dec!(-1), dec!(4.4), dec!(3.4));
         assert!(account.locked());
     }
 
     #[test]
     fn test_locked_account() {
         let mut account = Account::default();
-        checked_deposit(&mut account, 1, "5.5", "5.5", "0", "5.5");
+        checked_deposit(&mut account, 1, dec!(5.5), dec!(5.5), dec!(0), dec!(5.5));
         account.lock_account();
         // can't deposit
-        checked_deposit(&mut account, 2, "3", "5.5", "0", "5.5");
+        checked_deposit(&mut account, 2, dec!(3), dec!(5.5), dec!(0), dec!(5.5));
         // can't withdraw
-        checked_withdrawal(&mut account, 3, "3", "5.5", "0", "5.5");
+        checked_withdrawal(&mut account, 3, dec!(3), dec!(5.5), dec!(0), dec!(5.5));
         // dispute is still possible
-        checked_dispute(&mut account, 1, "0", "5.5", "5.5");
+        checked_dispute(&mut account, 1, dec!(0), dec!(5.5), dec!(5.5));
         // resolve is still possible
-        checked_resolve(&mut account, 1, "5.5", "0", "5.5");
+        checked_resolve(&mut account, 1, dec!(5.5), dec!(0), dec!(5.5));
     }
 }

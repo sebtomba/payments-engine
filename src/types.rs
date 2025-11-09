@@ -55,22 +55,18 @@ pub struct Report {
 impl Report {
     pub fn new(
         client: ClientId,
-        available: &str,
-        held: &str,
-        total: &str,
+        available: Decimal,
+        held: Decimal,
+        total: Decimal,
         locked: bool,
-    ) -> Result<Self, rust_decimal::Error> {
-        use std::str::FromStr;
-
-        let report = Self {
+    ) -> Self {
+        Self {
             client,
-            available: Decimal::from_str(available)?,
-            held: Decimal::from_str(held)?,
-            total: Decimal::from_str(total)?,
+            available,
+            held,
+            total,
             locked,
-        };
-
-        Ok(report)
+        }
     }
 }
 
