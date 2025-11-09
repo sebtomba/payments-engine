@@ -2,7 +2,8 @@ use crate::types::Record;
 use clap::Parser;
 use std::path::PathBuf;
 
-mod types;
+pub mod account;
+pub mod types;
 
 #[derive(Parser, Debug)]
 pub struct PaymentsEngine {
