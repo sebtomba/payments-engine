@@ -206,7 +206,7 @@ mod tests {
         checked_withdrawal(&mut account, 3, "0.5", "2.0", "0", "2.0");
         checked_withdrawal(&mut account, 4, "1.5", "0.5", "0", "0.5");
         // check duplicate transaction
-        checked_withdrawal(&mut account, 4, "1", "0.5", "0", "0.5");
+        checked_withdrawal(&mut account, 4, "1.5", "0.5", "0", "0.5");
         // check insufficient available balance withdrawal
         checked_withdrawal(&mut account, 5, "1", "0.5", "0", "0.5");
     }
@@ -223,7 +223,7 @@ mod tests {
         checked_dispute(&mut account, 3, "3.3", "0.3", "3.6");
         checked_withdrawal(&mut account, 3, "0.5", "2.8", "0.3", "3.1");
         // check insufficient available balance withdrawal
-        checked_withdrawal(&mut account, 3, "3", "2.8", "0.3", "3.1");
+        checked_withdrawal(&mut account, 4, "3", "2.8", "0.3", "3.1");
         // check negative available balance
         checked_dispute(&mut account, 1, "-0.5", "3.6", "3.1");
     }
